@@ -3,7 +3,7 @@
 set -euo pipefail  # Strict error handling
 
 # Define your variables in ONE place
-OLD_VPC="vpc-s3-223"
+OLD_VPC="my-first-vpc2"
 NEW_VPC="my-first-vpc"
 REGION="eu-central-1"
 AZ="${REGION}a"
@@ -16,6 +16,7 @@ declare -A replacements=(
   ["vpc_id = aws_vpc.${OLD_VPC}"]="vpc_id = aws_vpc.${NEW_VPC}"
   ["default_route_table_id = aws_vpc.${OLD_VPC}.default_route_table_id"]="default_route_table_id = aws_vpc.${NEW_VPC}.default_route_table_id"
   ["value       = aws_vpc.${OLD_VPC}.id"]="value       = aws_vpc.${NEW_VPC}.id"
+  ["value       = aws_vpc.${OLD_VPC}"]="value       = aws_vpc.${NEW_VPC}"
   ["vpc_name    = \"${OLD_VPC}\""]="vpc_name    = \"${NEW_VPC}\""
   )
 files=("vpc.tf" "variables.tf" "output.tf")
@@ -31,7 +32,7 @@ for file in "${files[@]}"; do
     replace="${replacements[$search]}"
     if grep -q "$search" "$file"; then
       sed -i "s/$search/$replace/" "$file"
-      echo "✓ Replaced '$search' with '$replace' in $file"
+      printf "Replaced '%s' with '%s' in %s\n" "$search" "$replace" "$file"
     fi
   done
 done
