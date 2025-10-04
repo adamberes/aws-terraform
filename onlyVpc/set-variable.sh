@@ -19,7 +19,7 @@ declare -A replacements=(
   ["value       = aws_vpc.${OLD_VPC}"]="value       = aws_vpc.${NEW_VPC}"
   ["vpc_name    = \"${OLD_VPC}\""]="vpc_name    = \"${NEW_VPC}\""
   )
-files=("vpc.tf" "variables.tf" "output.tf")
+files=("vpc.tf" "variables.tf" "output.tf" "ec2-4-onlyVpc/resource.tf")
 
 # Main execution
 for file in "${files[@]}"; do
