@@ -12,6 +12,25 @@ locals {
   vpc_name    = "my-first-vpc2"
 }
 
+# Create the custom DHCP Options Set
+resource "aws_vpc_dhcp_options" "custom_dns2" {
+  domain_name = "your-custom-domain.com"          # Set your custom domain here
+  domain_name_servers = ["8.8.8.8", "8.8.4.4"]  # Google DNS
+  ntp_servers         = ["169.254.169.123"]     # Amazon Time Sync
+  tags = {
+    Name = "DHCP-options-${local.vpc_name}"
+  }
+}
+
+# Associate the custom DHCP Options Set with your VPC
+resource "aws_vpc_dhcp_options_association" "custom_dhcp_association2" {
+  vpc_id          = aws_vpc.my-first-vpc2.id
+  dhcp_options_id = aws_vpc_dhcp_options.custom_dns2.id
+  lifecycle {
+    ignore_changes = [dhcp_options_id]
+  }
+}
+
 # Define the public subnet
 resource "aws_subnet" "public-subnet" {
   vpc_id = aws_vpc.my-first-vpc2.id
@@ -19,7 +38,7 @@ resource "aws_subnet" "public-subnet" {
   availability_zone = var.aws_availability_zone
   map_public_ip_on_launch = true
   tags = {
-    Name = "WebPublicSubnet"
+    Name = "WebPublicSubnet-${local.vpc_name}"
   }
 }
 
@@ -81,3 +100,4 @@ resource "aws_default_security_group" "websec_default" {
     Name = "WebServerSecurityGroup-${local.vpc_name}"
   }
 }
+
