@@ -1,4 +1,5 @@
 # VPC Configuration
+![](vpc.png)  
 
 This Terraform setup creates a comprehensive VPC configuration, including a custom DHCP Options Set, public subnet, internet gateway, default route table, and security group. The outputs allow easy access to important resource IDs after applying the configuration.
 
