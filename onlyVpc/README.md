@@ -3,57 +3,92 @@
 
 This Terraform setup creates a comprehensive VPC configuration, including a custom DHCP Options Set, public subnet, internet gateway, default route table, and security group. The outputs allow easy access to important resource IDs after applying the configuration.
 
-## [provider.tf](./provider.tf)
-This file defines the AWS provider settings for Terraform.
 
+## 📄 [output.tf](output.tf)
+
+**Purpose**: Outputs the IDs of the VPC, public subnet, and default security group.
+
+### Code
 ```hcl
-provider "aws" {
-  region = "${var.aws_region}"
+output "vpc_id" {
+  value       = aws_vpc.my-first-vpc.id
+  description = "The ID of the created VPC"
+}
+
+output "public_subnet_id" {
+  value       = aws_subnet.public-subnet.id
+  description = "The ID of the created public subnet"
+}
+
+output "default_security_group_id" {
+  value       = aws_default_security_group.websec_default.id
+  description = "The ID of the default security group"
 }
 ```
 
-- It specifies that the code will interact with Amazon Web Services (AWS).
-- The region is defined by a variable aws_region, which defaults to "eu-central-1" if not set.
+### Description
+- Outputs the IDs of key resources (VPC, public subnet, and security group) for reference after infrastructure
+deployment.
+- Each `output` block defines a value and a description to clarify its purpose.
 
-## [variable.tf](./variable.tf)
+---
 
-This file contains variables used in the Terraform configuration.
+## 📄 [provider.tf](provider.tf)
+
+**Purpose**: Configures the AWS provider with a dynamic region.
+
+### Code
+```hcl
+provider "aws" {
+  region = var.aws_region
+}
+```
+
+### Description
+- Sets the AWS region for the provider using the `aws_region` variable.
+- Ensures all resources are created in the specified region.
+
+---
+
+## 📄 [variable.tf](variable.tf)
+
+**Purpose**: Defines variables with default values used across the Terraform configuration.
+
+### Code
 ```hcl
 variable "aws_region" {
-  description = "Region for the VPC"
-  default = "eu-central-1"
+  description = "AWS region where the VPC will be created"
+  default     = "eu-central-1"
 }
 
 variable "aws_availability_zone" {
-  description = "Available Zone in Region for the VPC"
-  default = "eu-central-1a"
+  description = "AWS availability zone for the subnet"
+  default     = "eu-central-1a"
 }
 
 variable "vpc_cidr" {
-  description = "CIDR for the VPC"
-  default = "10.0.0.0/16"
+  description = "CIDR block for the VPC"
+  default     = "10.0.0.0/16"
 }
 
 variable "public_subnet_cidr" {
-  description = "CIDR for the public subnet"
-  default = "10.0.1.0/24"
+  description = "CIDR block for the public subnet"
+  default     = "10.0.1.0/24"
 }
 ```
 
-- Each variable is described and has a default value, allowing flexibility in configuration.
+### Description
+- Declares variables for region, availability zone, and CIDR blocks.
+- Provides default values to simplify configuration and reduce repetition.
 
-## [vpc.tf](./vpc.tf)
-This file defines the resources within the VPC (Virtual Private Cloud).
-- A VPC is created with a specified CIDR block and DNS hostname enabled
-- Local variables store values used within the configuration, like the VPC name
-- DHCP Options Set and associates it with the VPC will be created
-- The public subnet within the VPC will be defined
-- The internet gateway for connectivity to the internet will be defined
-- The default route table for the VPC to allow outbound traffic through the internet gateway will be defined
-- And finaly the security group for the VPC, allowing incoming HTTP, ICMP, and SSH traffic will be also definde.
+---
 
+## 📄 [vpc.tf](vpc.tf)
+
+**Purpose**: Creates the VPC infrastructure, including subnets, route tables, and security groups.
+
+### Code
 ```hcl
-# Define our VPC
 resource "aws_vpc" "my-first-vpc" {
   cidr_block = var.vpc_cidr
   enable_dns_hostnames = true
@@ -62,22 +97,19 @@ resource "aws_vpc" "my-first-vpc" {
   }
 }
 
-# Local variables for the VPC's attributes
 locals {
-  vpc_name    = "my-first-vpc"
+  vpc_name = "my-first-vpc"
 }
 
-# Create the custom DHCP Options Set
 resource "aws_vpc_dhcp_options" "custom_dns" {
-  domain_name = "your-custom-domain.com"          # Set your custom domain here
-  domain_name_servers = ["8.8.8.8", "8.8.4.4"]  # Google DNS
-  ntp_servers         = ["169.254.169.123"]     # Amazon Time Sync
+  domain_name = "your-custom-domain.com"
+  domain_name_servers = ["8.8.8.8", "8.8.4.4"]
+  ntp_servers         = ["169.254.169.123"]
   tags = {
     Name = "DHCP-options-${local.vpc_name}"
   }
 }
 
-# Associate the custom DHCP Options Set with your VPC
 resource "aws_vpc_dhcp_options_association" "custom_dhcp_association" {
   vpc_id          = aws_vpc.my-first-vpc.id
   dhcp_options_id = aws_vpc_dhcp_options.custom_dns.id
@@ -86,7 +118,6 @@ resource "aws_vpc_dhcp_options_association" "custom_dhcp_association" {
   }
 }
 
-# Define the public subnet
 resource "aws_subnet" "public-subnet" {
   vpc_id = aws_vpc.my-first-vpc.id
   cidr_block = var.public_subnet_cidr
@@ -97,7 +128,6 @@ resource "aws_subnet" "public-subnet" {
   }
 }
 
-# Define the internet gateway
 resource "aws_internet_gateway" "gw" {
   vpc_id = aws_vpc.my-first-vpc.id
   tags = {
@@ -105,80 +135,125 @@ resource "aws_internet_gateway" "gw" {
   }
 }
 
-# Configure the DEFAULT route table
 resource "aws_default_route_table" "default" {
   default_route_table_id = aws_vpc.my-first-vpc.default_route_table_id
-  
   route {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.gw.id
   }
-  
   tags = {
     Name = "DefaultPublicRouteTable-${local.vpc_name}"
   }
 }
 
-# Manage the DEFAULT security group for the VPC
 resource "aws_default_security_group" "websec_default" {
   vpc_id = aws_vpc.my-first-vpc.id
-
   ingress {
     from_port = 80
     to_port = 80
     protocol = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-
   ingress {
     from_port = -1
     to_port = -1
     protocol = "icmp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-
   ingress {
     from_port = 22
     to_port = 22
     protocol = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-
   egress {
     from_port = 0
     to_port = 0
     protocol = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  
   tags = {
     Name = "SecurityGroup-${local.vpc_name}"
   }
 }
 ```
 
-## [output.tf](./output.tf)
-This file defines outputs that provide information about the VPC and related resources after Terraform has applied the configuration.
+### Description
+- **VPC**: Creates a VPC with a custom CIDR block and enables DNS hostnames.
+- **DHCP Options**: Sets up custom DNS and NTP servers for the VPC.
+- **Subnet**: Creates a public subnet with a specific CIDR block and availability zone.
+- **Internet Gateway**: Connects the VPC to the internet.
+- **Route Table**: Configures a default route to the internet gateway.
+- **Security Group**: Allows HTTP, ICMP, and SSH traffic to the VPC.
 
-```hcl
-# Output the VPC ID
-output "vpc_id" {
-  description = "The ID of the VPC"
-  value       = aws_vpc.my-first-vpc.id
-}
+---
 
-output "public_subnet_id" {
-  value = aws_subnet.public-subnet.id
-}
+## 📄 [set-variable.sh](set-variable.sh)
 
-output "default_security_group_id" {
-  value = aws_default_security_group.websec_default.id
-}
+**Purpose**: A bash script to dynamically replace variable values in Terraform files (e.g., renaming a VPC).
+
+### Code
+```bash
+#!/bin/bash
+set -euo pipefail
+# Define your variables in ONE place
+OLD_VPC="my-first-vpc2"
+NEW_VPC="my-first-vpc"
+REGION="eu-central-1"
+AZ="${REGION}a"
+
+# Configuration
+declare -A replacements=(
+  ["default = \"${REGION}\""]="default = \"${REGION}\""
+  ["default = \"${REGION}a\""]="default = \"${AZ}\""
+  ["resource \"aws_vpc\" \"${OLD_VPC}\""]="resource \"aws_vpc\" \"${NEW_VPC}\""
+  ["vpc_id = aws_vpc.${OLD_VPC}"]="vpc_id = aws_vpc.${NEW_VPC}"
+  ["default_route_table_id = aws_vpc.${OLD_VPC}.default_route_table_id"]="default_route_table_id =
+aws_vpc.${NEW_VPC}.default_route_table_id"
+  ["value       = aws_vpc.${OLD_VPC}.id"]="value       = aws_vpc.${NEW_VPC}.id"
+  ["value       = aws_vpc.${OLD_VPC}"]="value       = aws_vpc.${NEW_VPC}"
+  ["vpc_name    = \"${OLD_VPC}\""]="vpc_name    = \"${NEW_VPC}\""
+)
+
+files=("vpc.tf" "variables.tf" "output.tf" "../ec2-4-onlyVpc/resources.tf")
+
+for file in "${files[@]}"; do
+  if [[ ! -f "$file" ]]; then
+    echo "Warning: $file not found, skipping" >&2
+    continue
+  fi
+  for search in "${!replacements[@]}"; do
+    replace="${replacements[$search]}"
+    if grep -q "$search" "$file"; then
+      sed -i "s/$search/$replace/" "$file"
+      printf "Replaced '%s' with '%s' in %s\n" "$search" "$replace" "$file"
+    fi
+  done
+done
 ```
-- Outputs provide access to important resource IDs after the configuration is applied.
 
-## [set-variable.tf](./set-variable.tf)
-This script **set-variable.sh** is a shell script used to replace or change variables in Terraform files based on specific rules defined in an associative array. It's useful for scenarios where you need to manage multiple VPCs and want to easily switch between them.
+### Description
+- A bash script that replaces hardcoded values in Terraform files (e.g., renaming a VPC from `my-first-vpc2` to
+`my-first-vpc`).
+- Uses `sed` to perform search-and-replace operations on specified files.
+- **Use Case**: Useful for renaming resources or updating configurations without manually editing files.
 
-- The script handles replacing old VPC names with new ones, as well as updating regions and availability zones.
-- It searches through specified files (vpc.tf, variables.tf, output.tf) for occurrences of keys in the associative array and replaces them with their corresponding values.
+---
+
+## Summary Table
+
+| Component         | Purpose                                                                 |
+|------------------|--------------------------------------------------------------------------|
+| `output.tf`      | Outputs IDs of created VPC, subnet, and security group.                 |
+| `provider.tf`    | Configures AWS provider with a dynamic region.                          |
+| `variables.tf`   | Declares variables with default values for reuse across the project.    |
+| `vpc.tf`         | Creates VPC infrastructure, including subnets, route tables, and security groups. |
+| `set-variable.sh`| Script to dynamically replace variable values in Terraform files.       |
+
+---
+
+## Notes
+- **Dependencies**: `output.tf` relies on resources defined in `vpc.tf`.
+- **Customization**: The `set-variable.sh` script allows for flexible updates to infrastructure configurations.
+- **Security**: The default security group allows HTTP (80), SSH (22), and ICMP traffic. Adjust as needed for
+production environments.
